@@ -1,6 +1,6 @@
 import uuid
 from typing import Callable
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 import jwt
@@ -11,8 +11,14 @@ from app.models.domain import User
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
+PASSWORD_CHANGE_EXEMPT_PATHS = {
+    "/api/v1/auth/change-password",
+    "/api/v1/auth/me",
+}
+
 
 def get_current_user(
+    request: Request,
     token: str = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
 ) -> User:
@@ -32,6 +38,16 @@ def get_current_user(
     user = db.get(User, user_id)
     if not user or not user.active:
         raise credentials_exc
+    if user.must_change_password and request.url.path not in PASSWORD_CHANGE_EXEMPT_PATHS:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "error": {
+                    "code": "PASSWORD_CHANGE_REQUIRED",
+                    "message": "You must change your temporary password before accessing this resource.",
+                }
+            },
+        )
     return user
 
 
