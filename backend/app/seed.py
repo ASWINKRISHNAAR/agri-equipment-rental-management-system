@@ -10,7 +10,6 @@ from app.models.domain import (
     Farmer,
     Field,
     Operator,
-    OperatorSkill,
     Role,
     SparePart,
     SubsidyClaim,
@@ -88,6 +87,19 @@ def seed_database(db: Session) -> None:
         db.commit()
         print("Seeded core Dharti Agri Rentals demo data.")
 
+    owner_role = db.scalars(select(Role).where(Role.name == "owner")).first()
+    owner = db.scalars(select(User).where(User.phone == "9826000005")).first()
+    if owner_role and not owner:
+        db.add(
+            User(
+                name="Dharti Owner",
+                phone="9826000005",
+                password_hash=get_password_hash("dharti123"),
+                role_id=owner_role.id,
+            )
+        )
+        db.commit()
+
     if not db.scalars(select(SparePart)).first():
         db.add_all([
             SparePart(name="Hydraulic Filter", sku="SP-HYD-01", stock_qty=4, reorder_level=5, unit_cost=Decimal("450.00")),
@@ -97,78 +109,6 @@ def seed_database(db: Session) -> None:
         ])
         db.commit()
         print("Seeded spare parts inventory.")
-
-    # Ensure full challenge fleet counts: 8 tractors, 5 seed drills, 2 combine harvesters, 2 straw reapers
-    eq_types = {t.name: t for t in db.scalars(select(EquipmentType)).all()}
-    existing_codes = set(db.scalars(select(Equipment.asset_code)).all())
-    full_fleet = [
-        ("TR-01", "Tractor + Rotavator", "Mahindra 575 DI", "1200.00", "1250.00"),
-        ("TR-02", "Tractor + Rotavator", "Swaraj 855 FE", "980.00", "1000.00"),
-        ("TR-03", "Tractor + Rotavator", "John Deere 5310", "640.00", "750.00"),
-        ("TR-04", "Tractor + Rotavator", "Sonalika DI 750 III", "510.00", "750.00"),
-        ("TR-05", "Tractor + Rotavator", "New Holland 3630 TX", "420.00", "500.00"),
-        ("TR-06", "Tractor + Rotavator", "Eicher 485", "310.00", "500.00"),
-        ("TR-07", "Tractor + Rotavator", "Massey Ferguson 241", "220.00", "250.00"),
-        ("TR-08", "Tractor + Rotavator", "Kubota MU4501", "150.00", "250.00"),
-        ("SD-01", "Seed Drill", "Zero-Till Seed Drill", "410.00", "500.00"),
-        ("SD-02", "Seed Drill", "Multi-Crop Seed Drill", "320.00", "500.00"),
-        ("SD-03", "Seed Drill", "Happy Seeder 9-Tyne", "210.00", "500.00"),
-        ("SD-04", "Seed Drill", "Roto Seed Drill 11-Tyne", "140.00", "250.00"),
-        ("SD-05", "Seed Drill", "Soybean Precision Drill", "90.00", "250.00"),
-        ("CH-01", "Combine Harvester", "Kartar 4000 Harvester", "880.00", "900.00"),
-        ("CH-02", "Combine Harvester", "Preet 987 Harvester", "620.00", "750.00"),
-        ("SR-01", "Straw Reaper", "KSI Cropmaster 756DF — Straw Reaper", "150.00", "300.00"),
-        ("SR-02", "Straw Reaper", "Vishwakarma Straw Reaper", "110.00", "300.00"),
-    ]
-    added_fleet = 0
-    for code, type_name, model, hm, nsh in full_fleet:
-        if code not in existing_codes and type_name in eq_types:
-            db.add(
-                Equipment(
-                    equipment_type_id=eq_types[type_name].id,
-                    asset_code=code,
-                    name=model,
-                    hour_meter=Decimal(hm),
-                    next_service_hour=Decimal(nsh),
-                )
-            )
-            added_fleet += 1
-    if added_fleet:
-        db.commit()
-        print(f"Added {added_fleet} fleet assets.")
-
-    # Ensure 10 operators exist with verified skills
-    op_role = db.scalars(select(Role).where(Role.name == "operator")).first()
-    if op_role:
-        pw_hash = get_password_hash("dharti123")
-        existing_phones = set(db.scalars(select(User.phone)).all())
-        extra_ops = [
-            ("Suresh Verma", "9826000002", "150.00", "Tractor + Rotavator"),
-            ("Vikram Solanki", "9826000004", "160.00", "Combine Harvester"),
-            ("Rajesh Kumar", "9826000005", "150.00", "Tractor + Rotavator"),
-            ("Mahesh Patidar", "9826000006", "155.00", "Seed Drill"),
-            ("Santosh Yadav", "9826000007", "150.00", "Tractor + Rotavator"),
-            ("Deepak Parmar", "9826000008", "170.00", "Combine Harvester"),
-            ("Harish Chouhan", "9826000009", "145.00", "Straw Reaper"),
-            ("Kamlesh Malviya", "9826000010", "150.00", "Seed Drill"),
-            ("Narendra Sisodiya", "9826000011", "160.00", "Tractor + Rotavator"),
-            ("Prakash Rathore", "9826000012", "150.00", "Straw Reaper"),
-        ]
-        added_ops = 0
-        for name, phone, wage, skill_type in extra_ops:
-            if phone not in existing_phones:
-                u = User(name=name, phone=phone, password_hash=pw_hash, role_id=op_role.id)
-                db.add(u)
-                db.flush()
-                op = Operator(user_id=u.id, availability_status="AVAILABLE", hourly_wage=Decimal(wage))
-                db.add(op)
-                db.flush()
-                if skill_type in eq_types:
-                    db.add(OperatorSkill(operator_id=op.id, equipment_type_id=eq_types[skill_type].id, verified=True))
-                added_ops += 1
-        if added_ops:
-            db.commit()
-            print(f"Added {added_ops} operators.")
 
 
 if __name__ == "__main__":

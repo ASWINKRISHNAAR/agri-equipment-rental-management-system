@@ -15,7 +15,6 @@ from app.models.domain import (
     Field,
     Notification,
     Operator,
-    OperatorSkill,
     Village,
 )
 
@@ -96,7 +95,6 @@ def _lock_and_check_operator(
     end_at: datetime,
     buffer_minutes: int,
     exclude_booking_id: uuid.UUID | None = None,
-    equipment_type_id: uuid.UUID | None = None,
 ) -> Operator:
     op = db.scalars(
         select(Operator).where(Operator.id == operator_id).with_for_update()
@@ -108,19 +106,6 @@ def _lock_and_check_operator(
             "OPERATOR_UNAVAILABLE",
             f"Operator is currently {op.availability_status}.",
         )
-    if equipment_type_id is not None:
-        qualified = db.scalars(
-            select(OperatorSkill).where(
-                OperatorSkill.operator_id == op.id,
-                OperatorSkill.equipment_type_id == equipment_type_id,
-                OperatorSkill.verified.is_(True),
-            )
-        ).first()
-        if not qualified:
-            raise conflict_error(
-                "OPERATOR_UNQUALIFIED",
-                "This operator does not have a verified skill qualification for the requested machine type.",
-            )
     op_conflict = _find_overlapping_booking(
         db,
         operator_id=operator_id,
@@ -155,8 +140,6 @@ def create_booking(
     enquiry_id: uuid.UUID | None,
     actor_id: uuid.UUID,
     group_booking_code: str | None = None,
-    advance_amount: Decimal = Decimal("0.00"),
-    advance_method: str | None = None,
     commit: bool = True,
 ) -> Booking:
     farmer = db.get(Farmer, farmer_id)
@@ -191,7 +174,6 @@ def create_booking(
             start_at=start_at,
             end_at=end_at,
             buffer_minutes=effective_buffer,
-            equipment_type_id=equipment_type_id,
         )
 
     existing_count = db.scalars(
@@ -220,9 +202,6 @@ def create_booking(
         billing_basis=eq_type.billing_basis,
         group_discount_percent=group_discount_percent,
         group_booking_code=group_booking_code,
-        advance_amount=advance_amount,
-        advance_method=advance_method if advance_amount > 0 else None,
-        advance_status="COLLECTED" if advance_amount > 0 else "NONE",
     )
     db.add(booking)
 
@@ -292,7 +271,6 @@ def assign_booking(
         end_at=booking.end_at,
         buffer_minutes=booking.travel_buffer_minutes,
         exclude_booking_id=booking.id,
-        equipment_type_id=booking.equipment_type_id,
     )
 
     before = {"equipment_id": str(booking.equipment_id), "operator_id": str(booking.operator_id), "status": booking.status}

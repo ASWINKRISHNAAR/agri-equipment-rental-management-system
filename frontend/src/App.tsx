@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   CreditCard,
   Fuel,
+  Globe,
   Hammer,
   IndianRupee,
   LogOut,
@@ -19,10 +20,7 @@ import {
 } from 'lucide-react';
 import { apiFetch, ApiError } from './services/api';
 import { StatusBadge } from './components/StatusBadge';
-import { BookingsPage } from './pages/Bookings';
 import { EnquiriesPage } from './pages/Enquiries';
-import { FarmerPortal } from './pages/FarmerPortal';
-import { FarmersPage } from './pages/Farmers';
 import { FuelLogsPage } from './pages/FuelLogs';
 import { MaintenancePage } from './pages/Maintenance';
 import { NotificationsPage } from './pages/Notifications';
@@ -47,6 +45,8 @@ import type {
 } from './types';
 
 type Tab = 'dashboard' | 'farmers' | 'enquiries' | 'bookings' | 'operators' | 'operator' | 'billing' | 'tools' | 'maintenance' | 'fuel' | 'rates' | 'alerts' | 'reports';
+type Language = 'en' | 'hi';
+
 
 export function App() {
   const [user, setUser] = useState<AuthUser | null>(() => {
@@ -56,17 +56,16 @@ export function App() {
   const [phone, setPhone] = useState('9826000001');
   const [password, setPassword] = useState('dharti123');
   const [loginError, setLoginError] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [pwChangeError, setPwChangeError] = useState('');
-  const [isRegisterMode, setIsRegisterMode] = useState(false);
-  const [regName, setRegName] = useState('');
-  const [regVillageId, setRegVillageId] = useState('');
-  const [publicVillages, setPublicVillages] = useState<Village[]>([]);
+  const [selectedLoginRole, setSelectedLoginRole] = useState<AuthUser['role']>('manager');
 
   const [tab, setTab] = useState<Tab>('dashboard');
   const [loading, setLoading] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<string>('');
   const [banner, setBanner] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [language, setLanguage] = useState<Language>(() => {
+    const saved = localStorage.getItem('dharti_language');
+    return saved === 'hi' ? 'hi' : 'en';
+  });
 
   const [overview, setOverview] = useState<OverviewReport | null>(null);
   const [villages, setVillages] = useState<Village[]>([]);
@@ -96,14 +95,221 @@ export function App() {
   const [bkStart, setBkStart] = useState(() => new Date(Date.now() + 3600000).toISOString().slice(0, 16));
   const [bkEnd, setBkEnd] = useState(() => new Date(Date.now() + 10800000).toISOString().slice(0, 16));
 
-  const [payingInvId, setPayingInvId] = useState<string | null>(null);
-  const [invPayAmount, setInvPayAmount] = useState('');
-  const [invPayMethod, setInvPayMethod] = useState<'CASH' | 'UPI' | 'CREDIT'>('UPI');
-  const [invPayRef, setInvPayRef] = useState('');
-  const [invPayIdemKey, setInvPayIdemKey] = useState('');
-
   const token = user?.access_token;
   const notify = (type: 'success' | 'error', text: string) => setBanner({ type, text });
+
+  const copy = {
+    en: {
+      portal: 'Authorized staff & operator portal',
+      username: 'Username',
+      password: 'Password',
+      signIn: 'Sign In',
+      logout: 'Logout',
+      updated: 'Updated',
+      dashboard: 'Dashboard',
+      farmers: 'Farmers',
+      enquiries: 'Enquiries',
+      bookings: 'Bookings',
+      operators: 'Operators',
+      operator: 'Job Monitor',
+      billing: 'Billing',
+      tools: 'Small Tools',
+      maintenance: 'Maintenance',
+      fuel: 'Fuel & Expenses',
+      rates: 'Rates & Fleet',
+      alerts: 'Hindi Alerts',
+      reports: 'Reports',
+    },
+    hi: {
+      portal: 'अधिकृत स्टाफ और ऑपरेटर पोर्टल',
+      username: 'यूज़रनेम',
+      password: 'पासवर्ड',
+      signIn: 'साइन इन',
+      logout: 'लॉगआउट',
+      updated: 'अपडेट',
+      dashboard: 'डैशबोर्ड',
+      farmers: 'किसान',
+      enquiries: 'पुछताछ',
+      bookings: 'बुकिंग',
+      operators: 'ऑपरेटर',
+      operator: 'काम मॉनिटर',
+      billing: 'बिलिंग',
+      tools: 'छोटे उपकरण',
+      maintenance: 'रखरखाव',
+      fuel: 'ईंधन और खर्च',
+      rates: 'दाम और बेड़ा',
+      alerts: 'हिंदी सूचनाएं',
+      reports: 'रिपोर्ट',
+    },
+  }[language];
+
+  function changeLanguage(nextLanguage: Language) {
+    setLanguage(nextLanguage);
+    localStorage.setItem('dharti_language', nextLanguage);
+  }
+
+
+  useEffect(() => {
+    document.documentElement.lang = language === 'hi' ? 'hi' : 'en';
+    document.title = language === 'hi'
+      ? 'धरती एग्री रेंटल्स | कृषि उपकरण और खेत संचालन'
+      : 'Dharti Agri Rentals | Equipment & Farm Operations';
+
+    const phrases: Record<string, string> = {
+      'Dharti Agri Rentals': 'धरती एग्री रेंटल्स',
+      'Indore Farm Equipment Operations': 'इंदौर कृषि उपकरण संचालन',
+      'Username': 'यूज़रनेम',
+      'Password': 'पासवर्ड',
+      'Sign In': 'साइन इन',
+      'Logout': 'लॉगआउट',
+      'Authorized staff & operator portal': 'अधिकृत स्टाफ और ऑपरेटर पोर्टल',
+      'Dashboard': 'डैशबोर्ड',
+      'Farmers': 'किसान',
+      'Enquiries': 'पुछताछ',
+      'Bookings': 'बुकिंग',
+      'Operators': 'ऑपरेटर',
+      'Job Monitor': 'काम मॉनिटर',
+      'Billing': 'बिलिंग',
+      'Small Tools': 'छोटे उपकरण',
+      'Maintenance': 'रखरखाव',
+      'Fuel & Expenses': 'ईंधन और खर्च',
+      'Rates & Fleet': 'दाम और बेड़ा',
+      'Hindi Alerts': 'हिंदी सूचनाएं',
+      'Reports': 'रिपोर्ट',
+      'Updated': 'अपडेट',
+      'Owner': 'मालिक',
+      'Manager': 'मैनेजर',
+      'Operator': 'ऑपरेटर',
+      'Finance': 'वित्त',
+      'Register Farmer & Field': 'किसान और खेत पंजीकरण',
+      'Farmer Name': 'किसान का नाम',
+      'Phone': 'फोन',
+      'Field Label': 'खेत का नाम',
+      'Area (Acres)': 'क्षेत्र (एकड़)',
+      'Save Farmer': 'किसान सेव करें',
+      'Registered Farmers': 'पंजीकृत किसान',
+      'Search name/phone...': 'नाम/फोन खोजें...',
+      'New Booking (Conflict-Safe)': 'नई बुकिंग (समय-सुरक्षित)',
+      'Create Booking': 'बुकिंग बनाएं',
+      'Schedule & Queue': 'अनुसूची और कतार',
+      'Reschedule': 'रीशेड्यूल',
+      'Operator Job Execution & Disputes': 'ऑपरेटर काम और विवाद',
+      'Start Job': 'काम शुरू करें',
+      'Complete & Confirm': 'पूरा करें और पुष्टि करें',
+      'Log Dispute': 'विवाद दर्ज करें',
+      'Completed Jobs Ready for Invoicing': 'इनवॉइस के लिए तैयार पूरा काम',
+      'Generate Invoice': 'इनवॉइस बनाएं',
+      'Invoices & Payments': 'इनवॉइस और भुगतान',
+      'View / Print PDF': 'देखें / PDF प्रिंट',
+      'Record Payment': 'भुगतान दर्ज करें',
+      'Capture Enquiry': 'पुछताछ दर्ज करें',
+      'Phone Call': 'फोन कॉल',
+      'Missed Call': 'मिस्ड कॉल',
+      'WhatsApp Voice/Text': 'व्हाट्सएप आवाज/मैसेज',
+      'Walk-in': 'सीधे आए किसान',
+      'Notes (crop, urgency, etc.)': 'नोट्स (फसल, जरूरत आदि)',
+      'Save Enquiry': 'पुछताछ सेव करें',
+      'No enquiries recorded yet.': 'अभी कोई पुछताछ दर्ज नहीं है।',
+      'Convert to Booking': 'बुकिंग में बदलें',
+      'Mark Lost': 'खोई हुई मार्क करें',
+      'Requested:': 'अनुरोधित:',
+      'Operators Roster & Payable Hours': 'ऑपरेटर सूची और देय घंटे',
+      'Loading reports...': 'रिपोर्ट लोड हो रही है...',
+      'Fuel Cost': 'ईंधन लागत',
+      'Maintenance Cost': 'रखरखाव लागत',
+      'Operator Payroll': 'ऑपरेटर वेतन',
+      'Service Due Soon': 'जल्द सेवा देय',
+      'Machine Performance & Operating Cost': 'मशीन प्रदर्शन और संचालन लागत',
+      'Asset': 'संपत्ति',
+      'Status': 'स्थिति',
+      'Hours': 'घंटे',
+      'Fuel': 'ईंधन',
+      'Maint.': 'रख.',
+      'Total Cost': 'कुल लागत',
+      'Operator Payroll Summary': 'ऑपरेटर वेतन सारांश',
+      '40% Harvester Subsidy Claims': '40% हार्वेस्टर सब्सिडी दावा',
+      'Hindi & English Farmer Notifications': 'किसान हिंदी और अंग्रेजी सूचनाएं',
+      'Refresh': 'रीफ्रेश',
+      'Copy Hindi': 'हिंदी कॉपी करें',
+      'Copy EN': 'EN कॉपी करें',
+      'Dismiss': 'बंद करें',
+      'Total Revenue': 'कुल राजस्व',
+      'Outstanding Dues': 'बकाया राशि',
+      'Fleet Availability': 'बेड़ा उपलब्धता',
+      'Pending Enquiries': 'लंबित पुछताछ',
+      'Collected:': 'संग्रह:',
+      'Running Cost:': 'चालन लागत:',
+      'Active Bookings:': 'सक्रिय बुकिंग:',
+      'Service Due:': 'सेवा देय:',
+      'Available': 'उपलब्ध',
+      'Available for operation': 'संचालन के लिए उपलब्ध',
+      'Current operation work': 'वर्तमान संचालन कार्य',
+    };
+
+    const originalText = new WeakMap<Text, string>();
+    const originalAttributes = new WeakMap<Element, Map<string, string>>();
+
+    function translateTextNode(node: Text) {
+      const original = originalText.get(node) ?? node.textContent ?? '';
+      if (!originalText.has(node)) originalText.set(node, original);
+
+      if (language === 'en') {
+        if (node.textContent !== original) node.textContent = original;
+        return;
+      }
+
+      let translated = phrases[original] ?? original;
+      if (translated === original) {
+        const entries = Object.entries(phrases).sort((a, b) => b[0].length - a[0].length);
+        for (const [english, hindi] of entries) {
+          translated = translated.split(english).join(hindi);
+        }
+      }
+      if (node.textContent !== translated) node.textContent = translated;
+    }
+
+    function translateAttributes(element: Element) {
+      let originals = originalAttributes.get(element);
+      if (!originals) {
+        originals = new Map();
+        originalAttributes.set(element, originals);
+      }
+      for (const attribute of ['placeholder', 'title', 'aria-label']) {
+        const current = element.getAttribute(attribute);
+        if (!current) continue;
+        const original = originals.get(attribute) ?? current;
+        if (!originals.has(attribute)) originals.set(attribute, original);
+        const translated = language === 'hi' ? (phrases[original] ?? original) : original;
+        if (current !== translated) element.setAttribute(attribute, translated);
+      }
+    }
+
+    function translateRoot(root: Node = document.body) {
+      if (root instanceof Element) translateAttributes(root);
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+      let current: Node | null = walker.currentNode;
+      while (current) {
+        if (current instanceof Text) translateTextNode(current);
+        else if (current instanceof Element) translateAttributes(current);
+        current = walker.nextNode();
+      }
+    }
+
+    translateRoot();
+    const observer = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        if (mutation.type === 'childList') {
+          mutation.addedNodes.forEach((node) => translateRoot(node));
+        } else if (mutation.type === 'characterData' && mutation.target instanceof Text) {
+          translateTextNode(mutation.target);
+        } else if (mutation.type === 'attributes' && mutation.target instanceof Element) {
+          translateAttributes(mutation.target);
+        }
+      }
+    });
+    observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+    return () => observer.disconnect();
+  }, [language]);
 
   async function loadAll() {
     if (!token) return;
@@ -152,65 +358,19 @@ export function App() {
   }
 
   useEffect(() => {
-    if (token && !user?.must_change_password && user?.role !== 'farmer') {
+    if (token) {
       loadAll();
       const timer = setInterval(loadAll, 20000);
       return () => clearInterval(timer);
     }
-  }, [token, user?.must_change_password, user?.role]);
+  }, [token]);
 
   useEffect(() => {
-    if (!user && isRegisterMode && publicVillages.length === 0) {
-      apiFetch<Village[]>('/farmer-portal/villages')
-        .then((v) => {
-          setPublicVillages(v);
-          if (v.length) setRegVillageId(v[0].id);
-        })
-        .catch(() => {});
-    }
-  }, [user, isRegisterMode]);
-
-  async function handleFarmerRegister(e: React.FormEvent) {
-    e.preventDefault();
-    setLoginError('');
-    try {
-      const data = await apiFetch<AuthUser>('/farmer-portal/register', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: regName,
-          phone,
-          password,
-          village_id: regVillageId || publicVillages[0]?.id,
-          preferred_language: 'hi',
-        }),
-      });
-      localStorage.setItem('dharti_auth', JSON.stringify(data));
-      setUser(data);
-    } catch (err: any) {
-      setLoginError(err.message || 'Registration failed');
-    }
-  }
-
-  async function handleChangePassword(e: React.FormEvent) {
-    e.preventDefault();
-    setPwChangeError('');
-    try {
-      await apiFetch(
-        '/auth/change-password',
-        { method: 'POST', body: JSON.stringify({ current_password: password, new_password: newPassword }) },
-        token
-      );
-      if (user) {
-        const updated = { ...user, must_change_password: false };
-        localStorage.setItem('dharti_auth', JSON.stringify(updated));
-        setUser(updated);
-      }
-      setNewPassword('');
-      setPassword('');
-    } catch (err: any) {
-      setPwChangeError(err.message || 'Password change failed');
-    }
-  }
+    if (!user) return;
+    if (user.role === 'operator') setTab('operator');
+    else if (user.role === 'finance') setTab('billing');
+    else setTab('dashboard');
+  }, [user?.role]);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -225,6 +385,13 @@ export function App() {
     } catch (err: any) {
       setLoginError(err.message || 'Login failed');
     }
+  }
+
+  function selectLoginRole(role: AuthUser['role'], demoPhone: string) {
+    setSelectedLoginRole(role);
+    setPhone(demoPhone);
+    setPassword('dharti123');
+    setLoginError('');
   }
 
   function handleLogout() {
@@ -326,55 +493,15 @@ export function App() {
     const endMeter = window.prompt('Enter end hour meter reading:', '1203.5');
     const acres = window.prompt('Enter measured area (acres):', '3.5');
     if (!endMeter || !acres) return;
-    const waitingStr = window.prompt('Non-billable waiting/stuck time (minutes, e.g. black soil):', '0');
-    const waitingMins = Number(waitingStr || '0');
     try {
       await apiFetch(
         `/jobs/${bookingId}/complete`,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            end_meter: Number(endMeter),
-            measured_area_acres: Number(acres),
-            waiting_minutes: isNaN(waitingMins) || waitingMins < 0 ? 0 : waitingMins,
-          }),
-        },
+        { method: 'POST', body: JSON.stringify({ end_meter: Number(endMeter), measured_area_acres: Number(acres) }) },
         token
       );
-      notify('success', 'Job completed. Awaiting independent owner/farmer confirmation.');
+      await apiFetch(`/jobs/${bookingId}/confirmation`, { method: 'POST', body: JSON.stringify({ note: 'Confirmed by farmer on field' }) }, token);
+      notify('success', 'Job completed & farmer confirmed.');
       loadAll();
-    } catch (err: any) {
-      notify('error', err.message);
-    }
-  }
-
-  async function handleConfirmJob(bookingId: string) {
-    const note = window.prompt('Farmer confirmation note:', 'Verified with farmer on field');
-    if (!note) return;
-    try {
-      await apiFetch(`/jobs/${bookingId}/confirmation`, { method: 'POST', body: JSON.stringify({ note }) }, token);
-      notify('success', 'Farmer confirmation recorded.');
-      loadAll();
-    } catch (err: any) {
-      notify('error', err.message);
-    }
-  }
-
-  async function handleUploadEvidence(bookingId: string, file: File) {
-    const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
-    const form = new FormData();
-    form.append('file', file);
-    try {
-      const res = await fetch(`${apiBase}/jobs/${bookingId}/evidence`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-        body: form,
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body?.detail?.error?.message || 'Photo upload failed');
-      }
-      notify('success', `Photo evidence "${file.name}" uploaded.`);
     } catch (err: any) {
       notify('error', err.message);
     }
@@ -436,39 +563,24 @@ export function App() {
     }
   }
 
-  function openPaymentForm(inv: Invoice) {
-    const balance = Math.max(0, Number(inv.total_amount) - Number(inv.paid_amount));
-    setPayingInvId(inv.id);
-    setInvPayAmount(balance.toFixed(2));
-    setInvPayMethod('UPI');
-    setInvPayRef('');
-    setInvPayIdemKey(`invpay-${inv.id}-${crypto.randomUUID()}`);
-  }
-
-  async function submitInvoicePayment(e: React.FormEvent, invoiceId: string) {
-    e.preventDefault();
-    const amt = Number(invPayAmount);
-    if (!amt || amt <= 0) {
-      notify('error', 'Enter a valid positive payment amount.');
-      return;
-    }
+  async function handlePayInvoice(invoiceId: string, balance: number) {
+    const amt = window.prompt(`Enter payment amount (Balance ₹${balance}):`, String(balance));
+    if (!amt) return;
     try {
       await apiFetch(
         `/invoices/${invoiceId}/payments`,
         {
           method: 'POST',
           body: JSON.stringify({
-            amount: amt,
-            method: invPayMethod,
-            reference: invPayRef || null,
-            idempotency_key: invPayIdemKey || `invpay-${invoiceId}-${crypto.randomUUID()}`,
+            amount: Number(amt),
+            method: 'UPI',
+            reference: `UPI-${Date.now()}`,
+            idempotency_key: `pay-${invoiceId}-${Date.now()}`,
           }),
         },
         token
       );
-      notify('success', `Payment of ₹${amt} (${invPayMethod}) recorded.`);
-      setPayingInvId(null);
-      setInvPayRef('');
+      notify('success', `Payment of ₹${amt} recorded.`);
       loadAll();
     } catch (err: any) {
       notify('error', err.message);
@@ -477,114 +589,97 @@ export function App() {
 
   if (!user) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-emerald-950 p-4">
-        <div className="w-full max-w-md bg-white rounded-2xl shadow-xl p-8">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="p-3 bg-emerald-100 text-emerald-700 rounded-xl"><Tractor className="w-7 h-7" /></div>
+      <div className="min-h-screen flex items-center justify-center bg-[#082f35] p-4">
+        <div className="w-full max-w-[450px] bg-white rounded-2xl shadow-2xl px-8 py-8">
+          <div className="flex justify-end mb-3">
+            <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 p-1" aria-label="Language">
+              <Globe className="w-4 h-4 ml-1 text-slate-500" />
+              <button type="button" onClick={() => changeLanguage('en')} className={`px-2 py-1 rounded-md text-xs font-semibold ${language === 'en' ? 'bg-emerald-700 text-white' : 'text-slate-600'}`}>EN</button>
+              <button type="button" onClick={() => changeLanguage('hi')} className={`px-2 py-1 rounded-md text-xs font-semibold ${language === 'hi' ? 'bg-emerald-700 text-white' : 'text-slate-600'}`}>हिं</button>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 mb-8">
+            <div className="w-16 h-16 flex items-center justify-center bg-emerald-100 text-emerald-700 rounded-xl">
+              <Tractor className="w-8 h-8" />
+            </div>
             <div>
-              <h1 className="text-xl font-bold text-slate-900">Dharti Agri Rentals</h1>
-              <p className="text-sm text-slate-500">Indore Farm Equipment Operations</p>
+              <h1 className="text-[22px] font-bold leading-tight text-slate-900">Dharti Agri Rentals</h1>
+              <p className="mt-1 text-[15px] text-slate-500">Indore Farm Equipment Operations</p>
             </div>
           </div>
           {loginError && <div className="mb-4 p-3 rounded-lg bg-red-50 text-red-700 text-sm border border-red-200">{loginError}</div>}
-          <form onSubmit={isRegisterMode ? handleFarmerRegister : handleLogin} className="space-y-4">
-            {isRegisterMode && (
-              <>
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Full Name</label>
-                  <input type="text" value={regName} onChange={(e) => setRegName(e.target.value)} className="w-full px-3 py-2 border rounded-lg" required />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Village</label>
-                  <select value={regVillageId} onChange={(e) => setRegVillageId(e.target.value)} className="w-full px-3 py-2 border rounded-lg" required>
-                    {publicVillages.map((v) => <option key={v.id} value={v.id}>{v.name} ({v.district})</option>)}
-                  </select>
-                </div>
-              </>
-            )}
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Phone</label>
-              <input type="text" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full px-3 py-2 border rounded-lg" required />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Password</label>
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full px-3 py-2 border rounded-lg" required />
-            </div>
-            <button type="submit" className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg">
-              {isRegisterMode ? 'Create Farmer Account' : 'Sign In'}
-            </button>
-          </form>
-          <div className="mt-4 text-center">
-            <button
-              type="button"
-              onClick={() => {
-                setIsRegisterMode(!isRegisterMode);
-                setLoginError('');
-              }}
-              className="text-xs font-medium text-emerald-700 hover:underline"
-            >
-              {isRegisterMode ? 'Already have an account? Sign in' : 'New Farmer? Register for Farmer Portal'}
-            </button>
+          <div className="grid grid-cols-2 gap-2 mb-5">
+            {([
+              ['owner', '9826000005', 'Owner', 'मालिक', Users],
+              ['manager', '9826000001', 'Manager', 'मैनेजर', Tractor],
+              ['operator', '9826000002', 'Operator', 'ऑपरेटर', CheckCircle2],
+              ['finance', '9826000003', 'Finance', 'वित्त', CreditCard],
+            ] as const).map(([role, demoPhone, labelEn, labelHi, Icon]) => (
+              <button
+                key={role}
+                type="button"
+                onClick={() => selectLoginRole(role, demoPhone)}
+                className={`flex items-center gap-2 rounded-xl border p-3 text-left transition ${
+                  selectedLoginRole === role
+                    ? 'border-emerald-600 bg-emerald-50 text-emerald-800 ring-1 ring-emerald-600'
+                    : 'border-slate-200 text-slate-700 hover:border-emerald-300'
+                }`}
+              >
+                <Icon className="w-5 h-5 shrink-0" />
+                <span>
+                  <span className="block text-sm font-semibold">{language === 'hi' ? labelHi : labelEn}</span>
+                  <span className="block text-[11px] text-slate-500">{demoPhone}</span>
+                </span>
+              </button>
+            ))}
           </div>
-          <div className="mt-6 pt-4 border-t text-xs text-slate-500 space-y-1">
-            <p className="font-semibold text-slate-700">Demo Accounts (password: dharti123):</p>
-            <div className="flex gap-2 flex-wrap">
-              <button type="button" onClick={() => setPhone('9826000001')} className="px-2 py-1 bg-slate-100 rounded">Owner/Manager</button>
-              <button type="button" onClick={() => setPhone('9826000002')} className="px-2 py-1 bg-slate-100 rounded">Operator</button>
-              <button type="button" onClick={() => setPhone('9826000003')} className="px-2 py-1 bg-slate-100 rounded">Finance</button>
+          <form onSubmit={handleLogin} className="space-y-5">
+            <div>
+              <label className="block text-sm font-medium text-slate-800 mb-2">{copy.username}</label>
+              <input type="text" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full h-12 px-4 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600" required />
             </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-800 mb-2">{copy.password}</label>
+              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full h-12 px-4 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600" required />
+            </div>
+            <button type="submit" className="w-full h-12 mt-1 bg-[#087b78] hover:bg-[#076c69] text-white font-semibold rounded-lg">{copy.signIn}</button>
+          </form>
+          <div className="mt-8 pt-5 border-t border-slate-300 flex items-center justify-between text-xs text-slate-500">
+            <span>{copy.portal}</span>
+            <span>Indore Hub</span>
           </div>
         </div>
       </div>
     );
-  }
-
-  if (user.must_change_password) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-emerald-950 p-4">
-        <div className="w-full max-w-md bg-white rounded-2xl shadow-xl p-8 space-y-4">
-          <h1 className="text-xl font-bold text-slate-900">Change Temporary Password</h1>
-          <p className="text-sm text-slate-600">
-            For security, you must set a new password (at least 8 characters) before accessing Dharti Agri Rentals.
-          </p>
-          {pwChangeError && (
-            <div className="p-3 rounded-lg bg-red-50 text-red-700 text-sm border border-red-200">{pwChangeError}</div>
-          )}
-          <form onSubmit={handleChangePassword} className="space-y-3">
-            <input
-              type="password"
-              placeholder="Current / Temporary Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-3 py-2 border rounded-lg text-sm"
-              required
-            />
-            <input
-              type="password"
-              placeholder="New Password (min 8 characters)"
-              minLength={8}
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full px-3 py-2 border rounded-lg text-sm"
-              required
-            />
-            <button type="submit" className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-sm">
-              Update Password &amp; Continue
-            </button>
-          </form>
-          <button onClick={handleLogout} className="w-full text-xs text-slate-500 underline">Sign out</button>
-        </div>
-      </div>
-    );
-  }
-
-  if (user.role === 'farmer') {
-    return <FarmerPortal user={user} onLogout={handleLogout} />;
   }
 
   const filteredFarmers = farmers.filter(
     (f) => f.name.toLowerCase().includes(farmerSearch.toLowerCase()) || f.phone.includes(farmerSearch)
   );
+
+  const navItems: Array<readonly [Tab, string, typeof Tractor]> = [
+    ['dashboard', copy.dashboard, Tractor],
+    ['farmers', copy.farmers, Users],
+    ['enquiries', copy.enquiries, PhoneCall],
+    ['bookings', copy.bookings, Calendar],
+    ['operators', copy.operators, UserCheck],
+    ['operator', copy.operator, CheckCircle2],
+    ['billing', copy.billing, CreditCard],
+    ['tools', copy.tools, Hammer],
+    ['maintenance', copy.maintenance, Wrench],
+    ['fuel', copy.fuel, Fuel],
+    ['rates', copy.rates, IndianRupee],
+    ['alerts', copy.alerts, Bell],
+    ['reports', copy.reports, BarChart3],
+  ];
+
+  const roleTabs: Record<AuthUser['role'], Tab[]> = {
+    owner: ['dashboard', 'farmers', 'enquiries', 'bookings', 'operators', 'operator', 'billing', 'tools', 'maintenance', 'fuel', 'rates', 'alerts', 'reports'],
+    manager: ['dashboard', 'farmers', 'enquiries', 'bookings', 'operators', 'operator', 'billing', 'tools', 'maintenance', 'fuel', 'rates', 'alerts', 'reports'],
+    finance: ['dashboard', 'billing', 'alerts', 'reports'],
+    operator: ['dashboard', 'operator', 'alerts'],
+  };
+  const visibleNavItems = navItems.filter(([id]) => roleTabs[user.role].includes(id));
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -595,37 +690,24 @@ export function App() {
           <span className="text-xs bg-emerald-800 px-2 py-0.5 rounded-full uppercase">{user.role}</span>
         </div>
         <div className="flex items-center gap-4 text-sm">
-          <span className="text-emerald-200 hidden sm:inline">Updated: {lastUpdated || '—'}</span>
+          <div className="inline-flex items-center gap-1 rounded-lg border border-emerald-700 p-1" aria-label="Language">
+            <Globe className="w-3.5 h-3.5 ml-1 text-emerald-200" />
+            <button type="button" onClick={() => changeLanguage('en')} className={`px-2 py-1 rounded-md text-xs font-semibold ${language === 'en' ? 'bg-white text-emerald-900' : 'text-emerald-100'}`}>EN</button>
+            <button type="button" onClick={() => changeLanguage('hi')} className={`px-2 py-1 rounded-md text-xs font-semibold ${language === 'hi' ? 'bg-white text-emerald-900' : 'text-emerald-100'}`}>हिं</button>
+          </div>
+          <span className="text-emerald-200 hidden sm:inline">{copy.updated}: {lastUpdated || '—'}</span>
           <button onClick={loadAll} className="p-1.5 hover:bg-emerald-800 rounded-lg" title="Refresh">
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
           <span>{user.user_name}</span>
           <button onClick={handleLogout} className="flex items-center gap-1 bg-emerald-800 hover:bg-emerald-700 px-3 py-1.5 rounded-lg">
-            <LogOut className="w-4 h-4" /> Logout
+            <LogOut className="w-4 h-4" /> {copy.logout}
           </button>
         </div>
       </header>
 
       <nav className="bg-white border-b px-6 flex gap-1 overflow-x-auto">
-        {(
-          [
-            ['dashboard', 'Dashboard', Tractor, ['owner', 'manager', 'finance']],
-            ['farmers', 'Farmers', Users, ['owner', 'manager']],
-            ['enquiries', 'Enquiries', PhoneCall, ['owner', 'manager']],
-            ['bookings', 'Bookings', Calendar, ['owner', 'manager']],
-            ['operators', 'Operators', UserCheck, ['owner', 'manager', 'finance']],
-            ['operator', 'Job Monitor', CheckCircle2, ['owner', 'manager', 'operator']],
-            ['billing', 'Billing', CreditCard, ['owner', 'manager', 'finance']],
-            ['tools', 'Small Tools', Hammer, ['owner', 'manager']],
-            ['maintenance', 'Maintenance', Wrench, ['owner', 'manager', 'operator']],
-            ['fuel', 'Fuel & Expenses', Fuel, ['owner', 'manager', 'operator', 'finance']],
-            ['rates', 'Rates & Fleet', IndianRupee, ['owner', 'manager', 'finance']],
-            ['alerts', 'Hindi Alerts', Bell, ['owner', 'manager', 'operator']],
-            ['reports', 'Reports', BarChart3, ['owner', 'manager', 'finance']],
-          ] as const
-        )
-          .filter(([, , , roles]) => (roles as readonly string[]).includes(user.role))
-          .map(([id, label, Icon]) => (
+        {visibleNavItems.map(([id, label, Icon]) => (
           <button
             key={id}
             onClick={() => setTab(id)}
@@ -652,95 +734,180 @@ export function App() {
 
         {tab === 'dashboard' && overview && (
           <div className="space-y-6">
+            <div className="flex items-end justify-between gap-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
+                  {language === 'hi' ? `${user.role} पोर्टल` : `${user.role} portal`}
+                </p>
+                <h1 className="mt-1 text-2xl font-bold text-slate-900">
+                  {language === 'hi'
+                    ? user.role === 'operator'
+                      ? 'आज का ऑपरेटर कार्य'
+                      : user.role === 'finance'
+                        ? 'वित्त और संग्रह अवलोकन'
+                        : 'कृषि संचालन अवलोकन'
+                    : user.role === 'operator'
+                      ? "Today's Operator Work"
+                      : user.role === 'finance'
+                        ? 'Finance & Collections Overview'
+                        : 'Farm Operations Overview'}
+                </h1>
+              </div>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="bg-white p-5 rounded-xl border shadow-sm">
-                <p className="text-xs text-slate-500 uppercase font-semibold">Total Revenue</p>
+                <p className="text-xs text-slate-500 uppercase font-semibold">
+                  {user.role === 'operator' ? (language === 'hi' ? 'सक्रिय बुकिंग' : 'Active Bookings') : (language === 'hi' ? 'कुल राजस्व' : 'Total Revenue')}
+                </p>
+                {user.role === 'operator' ? (
+                  <p className="text-2xl font-bold text-slate-900 mt-1">{overview.active_bookings}</p>
+                ) : (
                 <p className="text-2xl font-bold text-slate-900 mt-1">₹{overview.total_revenue}</p>
-                <p className="text-xs text-emerald-600 mt-1">Collected: ₹{overview.total_collected}</p>
+                )}
+                <p className="text-xs text-emerald-600 mt-1">
+                  {user.role === 'operator'
+                    ? (language === 'hi' ? 'आज का संचालन कार्य' : 'Current operation work')
+                    : `${language === 'hi' ? 'संग्रह' : 'Collected'}: ₹${overview.total_collected}`}
+                </p>
               </div>
               <div className="bg-white p-5 rounded-xl border shadow-sm">
-                <p className="text-xs text-slate-500 uppercase font-semibold">Outstanding Dues</p>
-                <p className="text-2xl font-bold text-amber-600 mt-1">₹{overview.outstanding_dues}</p>
-                <p className="text-xs text-slate-500 mt-1">Running Cost: ₹{overview.total_running_cost}</p>
+                <p className="text-xs text-slate-500 uppercase font-semibold">
+                  {user.role === 'operator' ? (language === 'hi' ? 'उपलब्ध बेड़ा' : 'Fleet Availability') : (language === 'hi' ? 'बकाया राशि' : 'Outstanding Dues')}
+                </p>
+                {user.role === 'operator'
+                  ? <p className="text-2xl font-bold text-slate-900 mt-1">{overview.available_equipment} / {overview.total_equipment}</p>
+                  : <p className="text-2xl font-bold text-amber-600 mt-1">₹{overview.outstanding_dues}</p>}
+                <p className="text-xs text-slate-500 mt-1">
+                  {user.role === 'operator'
+                    ? (language === 'hi' ? 'ऑपरेशन के लिए उपलब्ध' : 'Available for operation')
+                    : `${language === 'hi' ? 'चालन लागत' : 'Running Cost'}: ₹${overview.total_running_cost}`}
+                </p>
               </div>
               <div className="bg-white p-5 rounded-xl border shadow-sm">
-                <p className="text-xs text-slate-500 uppercase font-semibold">Fleet Availability</p>
-                <p className="text-2xl font-bold text-slate-900 mt-1">{overview.available_equipment} / {overview.total_equipment}</p>
-                <p className="text-xs text-slate-500 mt-1">Active Bookings: {overview.active_bookings}</p>
+                <p className="text-xs text-slate-500 uppercase font-semibold">
+                  {user.role === 'operator' ? (language === 'hi' ? 'लंबित पुछताछ' : 'Pending Enquiries') : (language === 'hi' ? 'बेड़े की उपलब्धता' : 'Fleet Availability')}
+                </p>
+                <p className="text-2xl font-bold text-slate-900 mt-1">
+                  {user.role === 'operator' ? overview.pending_enquiries : `${overview.available_equipment} / ${overview.total_equipment}`}
+                </p>
+                <p className="text-xs text-slate-500 mt-1">
+                  {user.role === 'operator'
+                    ? (language === 'hi' ? 'नई बुकिंग पुछताछ' : 'New booking enquiries')
+                    : `${language === 'hi' ? 'सक्रिय बुकिंग' : 'Active Bookings'}: ${overview.active_bookings}`}
+                </p>
               </div>
               <div className="bg-white p-5 rounded-xl border shadow-sm">
-                <p className="text-xs text-slate-500 uppercase font-semibold">Pending Enquiries</p>
-                <p className="text-2xl font-bold text-slate-900 mt-1">{overview.pending_enquiries}</p>
-                <p className="text-xs text-red-600 mt-1">Service Due: {overview.maintenance_due_count}</p>
+                <p className="text-xs text-slate-500 uppercase font-semibold">
+                  {language === 'hi' ? 'सेवा देय' : 'Service Due'}
+                </p>
+                <p className="text-2xl font-bold text-slate-900 mt-1">{overview.maintenance_due_count}</p>
+                <p className="text-xs text-red-600 mt-1">
+                  {language === 'hi' ? 'रखरखाव कार्य लंबित' : 'Maintenance work pending'}
+                </p>
               </div>
             </div>
           </div>
         )}
 
-        {tab === 'farmers' && token && (
-          <FarmersPage token={token} farmers={farmers} villages={villages} onRefresh={loadAll} notify={notify} />
+        {tab === 'farmers' && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <form onSubmit={handleCreateFarmer} className="bg-white p-5 rounded-xl border shadow-sm space-y-3 h-fit">
+              <h2 className="font-semibold text-slate-800">Register Farmer & Field</h2>
+              <input placeholder="Farmer Name" value={farmerName} onChange={(e) => setFarmerName(e.target.value)} className="w-full px-3 py-2 border rounded-lg text-sm" required />
+              <input placeholder="Phone" value={farmerPhone} onChange={(e) => setFarmerPhone(e.target.value)} className="w-full px-3 py-2 border rounded-lg text-sm" required />
+              <select value={farmerVillage} onChange={(e) => setFarmerVillage(e.target.value)} className="w-full px-3 py-2 border rounded-lg text-sm">
+                {villages.map((v) => <option key={v.id} value={v.id}>{v.name} ({v.travel_minutes_from_hub}m buffer)</option>)}
+              </select>
+              <div className="grid grid-cols-2 gap-2">
+                <input placeholder="Field Label" value={fieldLabel} onChange={(e) => setFieldLabel(e.target.value)} className="px-3 py-2 border rounded-lg text-sm" required />
+                <input type="number" step="0.1" placeholder="Area (Acres)" value={fieldAcres} onChange={(e) => setFieldAcres(e.target.value)} className="px-3 py-2 border rounded-lg text-sm" required />
+              </div>
+              <button type="submit" className="w-full py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium">Save Farmer</button>
+            </form>
+            <div className="lg:col-span-2 bg-white p-5 rounded-xl border shadow-sm space-y-3">
+              <div className="flex justify-between items-center gap-2">
+                <h2 className="font-semibold text-slate-800">Registered Farmers ({filteredFarmers.length})</h2>
+                <input placeholder="Search name/phone..." value={farmerSearch} onChange={(e) => setFarmerSearch(e.target.value)} className="px-3 py-1.5 border rounded-lg text-sm" />
+              </div>
+              <div className="space-y-2">
+                {filteredFarmers.map((f) => (
+                  <div key={f.id} className="p-3 border rounded-lg text-sm">
+                    <p className="font-medium">{f.name} <span className="text-slate-500">({f.phone})</span></p>
+                    <p className="text-xs text-slate-500">Fields: {f.fields.map((fl) => `${fl.label} (${fl.area_acres} ac)`).join(', ') || 'None'}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         )}
 
         {tab === 'enquiries' && token && (
           <EnquiriesPage token={token} enquiries={enquiries} farmers={farmers} eqTypes={eqTypes} onRefresh={loadAll} notify={notify} />
         )}
 
-        {tab === 'bookings' && token && (
-          <BookingsPage token={token} bookings={bookings} farmers={farmers} eqTypes={eqTypes} equipment={equipment} operators={operators} onRefresh={loadAll} notify={notify} />
+        {tab === 'bookings' && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <form onSubmit={handleCreateBooking} className="bg-white p-5 rounded-xl border shadow-sm space-y-3 h-fit">
+              <h2 className="font-semibold text-slate-800">New Booking (Conflict-Safe)</h2>
+              <select value={bkFarmer} onChange={(e) => { setBkFarmer(e.target.value); const f = farmers.find((x) => x.id === e.target.value); if (f?.fields.length) setBkField(f.fields[0].id); }} className="w-full px-3 py-2 border rounded-lg text-sm">
+                {farmers.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+              </select>
+              <select value={bkField} onChange={(e) => setBkField(e.target.value)} className="w-full px-3 py-2 border rounded-lg text-sm">
+                {(farmers.find((f) => f.id === bkFarmer)?.fields || []).map((fl) => <option key={fl.id} value={fl.id}>{fl.label} ({fl.area_acres} ac)</option>)}
+              </select>
+              <select value={bkType} onChange={(e) => setBkType(e.target.value)} className="w-full px-3 py-2 border rounded-lg text-sm">
+                {eqTypes.map((t) => <option key={t.id} value={t.id}>{t.name} (₹{t.default_rate}/{t.billing_basis})</option>)}
+              </select>
+              <select value={bkEquip} onChange={(e) => setBkEquip(e.target.value)} className="w-full px-3 py-2 border rounded-lg text-sm">
+                {equipment.map((eq) => <option key={eq.id} value={eq.id}>{eq.asset_code} - {eq.name} [{eq.status}]</option>)}
+              </select>
+              <select value={bkOp} onChange={(e) => setBkOp(e.target.value)} className="w-full px-3 py-2 border rounded-lg text-sm">
+                {operators.map((op) => <option key={op.id} value={op.id}>{op.name}</option>)}
+              </select>
+              <input type="datetime-local" value={bkStart} onChange={(e) => setBkStart(e.target.value)} className="w-full px-3 py-2 border rounded-lg text-sm" required />
+              <input type="datetime-local" value={bkEnd} onChange={(e) => setBkEnd(e.target.value)} className="w-full px-3 py-2 border rounded-lg text-sm" required />
+              <button type="submit" className="w-full py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium">Create Booking</button>
+            </form>
+            <div className="lg:col-span-2 bg-white p-5 rounded-xl border shadow-sm space-y-2">
+              <h2 className="font-semibold text-slate-800 mb-3">Schedule & Queue ({bookings.length})</h2>
+              {bookings.map((b) => (
+                <div key={b.id} className="p-3 border rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium">Queue #{b.queue_position ?? '-'}</span>
+                      <StatusBadge status={b.status} />
+                      {b.group_booking_code && <span className="text-xs bg-purple-100 text-purple-800 px-2 py-0.5 rounded">{b.group_booking_code}</span>}
+                    </div>
+                    <p className="text-xs text-slate-500">{new Date(b.start_at).toLocaleString()} → {new Date(b.end_at).toLocaleString()} • Buffer: {b.travel_buffer_minutes}m</p>
+                  </div>
+                  {['CONFIRMED', 'ASSIGNED', 'RESCHEDULED'].includes(b.status) && (
+                    <button onClick={() => handleReschedule(b.id)} className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded text-xs">Reschedule</button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
         )}
 
         {tab === 'operator' && (
           <div className="bg-white p-5 rounded-xl border shadow-sm space-y-3">
-            <h2 className="font-semibold text-slate-800">Operator Job Execution, Evidence &amp; Disputes</h2>
-            {bookings.map((b) => {
-              const job = jobs.find((j) => j.booking_id === b.id);
-              return (
-                <div key={b.id} className="p-3 border rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium">Booking {b.id.slice(0, 8)}</span>
-                      <StatusBadge status={b.status} />
-                      {job?.farmer_confirmed_at && (
-                        <span className="text-xs px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Farmer Confirmed</span>
-                      )}
-                      {job && job.waiting_minutes ? (
-                        <span className="text-xs px-2 py-0.5 rounded bg-amber-100 text-amber-800">Waiting: {job.waiting_minutes}m</span>
-                      ) : null}
-                    </div>
-                    <p className="text-xs text-slate-500">{new Date(b.start_at).toLocaleString()}</p>
+            <h2 className="font-semibold text-slate-800">Operator Job Execution & Disputes</h2>
+            {bookings.map((b) => (
+              <div key={b.id} className="p-3 border rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium">Booking {b.id.slice(0, 8)}</span>
+                    <StatusBadge status={b.status} />
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {b.status === 'ASSIGNED' && (
-                      <button onClick={() => handleStartJob(b.id)} className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs">Start Job</button>
-                    )}
-                    {b.status === 'IN_PROGRESS' && (
-                      <button onClick={() => handleCompleteJob(b.id)} className="px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-xs">Complete Job</button>
-                    )}
-                    {job && (
-                      <label className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs cursor-pointer">
-                        Upload Photo
-                        <input
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp"
-                          capture="environment"
-                          className="hidden"
-                          onChange={(e) => {
-                            const f = e.target.files?.[0];
-                            if (f) handleUploadEvidence(b.id, f);
-                          }}
-                        />
-                      </label>
-                    )}
-                    {b.status === 'COMPLETED' && !job?.farmer_confirmed_at && ['owner', 'manager'].includes(user.role) && (
-                      <button onClick={() => handleConfirmJob(b.id)} className="px-3 py-1.5 bg-indigo-600 text-white rounded-lg text-xs">Confirm Work</button>
-                    )}
-                    {b.status === 'COMPLETED' && (
-                      <button onClick={() => handleDisputeJob(b.id)} className="px-3 py-1.5 bg-amber-600 text-white rounded-lg text-xs">Log Dispute</button>
-                    )}
-                  </div>
+                  <p className="text-xs text-slate-500">{new Date(b.start_at).toLocaleString()}</p>
                 </div>
-              );
-            })}
+                <div className="flex gap-2">
+                  {b.status === 'ASSIGNED' && <button onClick={() => handleStartJob(b.id)} className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs">Start Job</button>}
+                  {b.status === 'IN_PROGRESS' && <button onClick={() => handleCompleteJob(b.id)} className="px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-xs">Complete & Confirm</button>}
+                  {b.status === 'COMPLETED' && <button onClick={() => handleDisputeJob(b.id)} className="px-3 py-1.5 bg-amber-600 text-white rounded-lg text-xs">Log Dispute</button>}
+                </div>
+              </div>
+            ))}
           </div>
         )}
 
@@ -763,8 +930,7 @@ export function App() {
               {invoices.map((inv) => {
                 const balance = Number(inv.total_amount) - Number(inv.paid_amount);
                 return (
-                  <div key={inv.id} className="p-3 border rounded-lg text-sm">
-                    <div className="flex items-center justify-between gap-2">
+                  <div key={inv.id} className="p-3 border rounded-lg flex items-center justify-between text-sm">
                     <div>
                       <div className="flex items-center gap-2"><span className="font-medium">{inv.invoice_number}</span><StatusBadge status={inv.status} /></div>
                       <p className="text-xs text-slate-500">Total: ₹{inv.total_amount} | Paid: ₹{inv.paid_amount} | Balance: ₹{balance.toFixed(2)}</p>
@@ -772,59 +938,17 @@ export function App() {
                     <div className="flex gap-2">
                       <button onClick={() => handlePrintReceipt(inv.id)} className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-xs">View / Print PDF</button>
                       {balance > 0 && (
-                        <button onClick={() => openPaymentForm(inv)} className="px-3 py-1.5 bg-amber-600 text-white rounded-lg text-xs">Record Payment</button>
+                        <button onClick={() => handlePayInvoice(inv.id, balance)} className="px-3 py-1.5 bg-amber-600 text-white rounded-lg text-xs">Record Payment</button>
                       )}
                     </div>
                   </div>
-                  {payingInvId === inv.id && (
-                    <form onSubmit={(e) => submitInvoicePayment(e, inv.id)} className="mt-2 p-3 bg-slate-50 border rounded-lg flex flex-wrap items-end gap-2 text-xs">
-                      <div>
-                        <label className="block text-slate-600 mb-1">Amount (Max ₹{balance.toFixed(2)})</label>
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0.01"
-                          value={invPayAmount}
-                          onChange={(e) => setInvPayAmount(e.target.value)}
-                          className="px-2.5 py-1.5 border rounded bg-white w-32"
-                          required
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-slate-600 mb-1">Method</label>
-                        <select
-                          value={invPayMethod}
-                          onChange={(e) => setInvPayMethod(e.target.value as 'CASH' | 'UPI' | 'CREDIT')}
-                          className="px-2.5 py-1.5 border rounded bg-white"
-                        >
-                          <option value="CASH">CASH</option>
-                          <option value="UPI">UPI</option>
-                          <option value="CREDIT">CREDIT</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-slate-600 mb-1">Reference (optional)</label>
-                        <input
-                          placeholder="UPI UTR / Receipt #"
-                          value={invPayRef}
-                          onChange={(e) => setInvPayRef(e.target.value)}
-                          className="px-2.5 py-1.5 border rounded bg-white w-40"
-                        />
-                      </div>
-                      <button type="submit" className="px-3 py-1.5 bg-emerald-600 text-white rounded font-medium">Confirm Payment</button>
-                      <button type="button" onClick={() => setPayingInvId(null)} className="px-2 py-1.5 text-slate-500 underline">Cancel</button>
-                    </form>
-                  )}
-                </div>
                 );
               })}
             </div>
           </div>
         )}
 
-        {tab === 'operators' && token && (
-          <OperatorsPage token={token} operators={operators} equipment={equipment} eqTypes={eqTypes} overview={overview} onRefresh={loadAll} notify={notify} />
-        )}
+        {tab === 'operators' && <OperatorsPage operators={operators} overview={overview} />}
 
         {tab === 'tools' && token && (
           <ToolRentalsPage token={token} equipment={equipment} farmers={farmers} onRefresh={loadAll} notify={notify} />
@@ -839,15 +963,16 @@ export function App() {
         )}
 
         {tab === 'rates' && token && (
-          <RatesPage token={token} eqTypes={eqTypes} equipment={equipment} onRefresh={loadAll} notify={notify} />
+          <RatesPage token={token} eqTypes={eqTypes} onRefresh={loadAll} notify={notify} />
         )}
 
         {tab === 'alerts' && token && (
           <NotificationsPage token={token} notify={notify} />
         )}
 
-        {tab === 'reports' && <ReportsPage overview={overview} token={token} />}
+        {tab === 'reports' && <ReportsPage overview={overview} />}
       </main>
+
     </div>
   );
 }

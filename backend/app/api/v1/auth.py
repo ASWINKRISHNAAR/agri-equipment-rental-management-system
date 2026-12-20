@@ -8,12 +8,11 @@ from app.core.security import (
     create_access_token,
     create_refresh_token,
     decode_token,
-    get_password_hash,
     verify_password,
 )
 from app.db.session import get_db
 from app.models.domain import User
-from app.schemas.schemas import ChangePasswordRequest, LoginRequest, RefreshRequest, TokenResponse, UserOut
+from app.schemas.schemas import LoginRequest, RefreshRequest, TokenResponse, UserOut
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -33,25 +32,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
         role=role_name,
         user_name=user.name,
         user_id=user.id,
-        must_change_password=user.must_change_password,
     )
-
-
-@router.post("/change-password")
-def change_password(
-    payload: ChangePasswordRequest,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    if not verify_password(payload.current_password, current_user.password_hash):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail={"error": {"code": "INVALID_PASSWORD", "message": "Current password is incorrect."}},
-        )
-    current_user.password_hash = get_password_hash(payload.new_password)
-    current_user.must_change_password = False
-    db.commit()
-    return {"status": "ok", "must_change_password": False}
 
 
 @router.post("/refresh", response_model=TokenResponse)
@@ -76,7 +57,6 @@ def refresh(payload: RefreshRequest, db: Session = Depends(get_db)):
         role=role_name,
         user_name=user.name,
         user_id=user.id,
-        must_change_password=user.must_change_password,
     )
 
 
@@ -88,5 +68,4 @@ def me(current_user: User = Depends(get_current_user)):
         phone=current_user.phone,
         role=current_user.role.name if current_user.role else "",
         active=current_user.active,
-        must_change_password=current_user.must_change_password,
     )

@@ -83,24 +83,6 @@ def generate_invoice_from_job(db: Session, *, job_id: uuid.UUID, actor_id: uuid.
             line_total=subtotal,
         )
     )
-    # Automatically adjust any collected booking advance against the final invoice
-    if booking.advance_amount and booking.advance_amount > 0 and booking.advance_status == "COLLECTED":
-        applied = _quantize(min(booking.advance_amount, total_amount))
-        if applied > 0:
-            db.add(
-                Payment(
-                    invoice_id=invoice.id,
-                    amount=applied,
-                    method=booking.advance_method or "CASH",
-                    reference=f"ADV-ADJ-{str(booking.id)[:8].upper()}",
-                    idempotency_key=f"adv-adj-{booking.id}",
-                    received_by=actor_id,
-                )
-            )
-            invoice.paid_amount = applied
-            invoice.status = "PAID" if applied >= total_amount else "PARTIALLY_PAID"
-            booking.advance_status = "ADJUSTED"
-
     booking.status = "INVOICED"
     db.add(
         AuditLog(

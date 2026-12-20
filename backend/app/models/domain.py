@@ -11,7 +11,6 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
-    UniqueConstraint,
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -36,7 +35,6 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("roles.id"), nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
-    must_change_password: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     role: Mapped["Role"] = relationship(back_populates="users")
@@ -58,7 +56,6 @@ class Farmer(Base):
     __tablename__ = "farmers"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), unique=True)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     phone: Mapped[str] = mapped_column(String(20), unique=True, nullable=False, index=True)
     village_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("villages.id"), nullable=False, index=True)
@@ -101,11 +98,6 @@ class Equipment(Base):
     equipment_type_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("equipment_types.id"), nullable=False)
     asset_code: Mapped[str] = mapped_column(String(40), unique=True, nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
-    brand: Mapped[str | None] = mapped_column(String(80))
-    model_name: Mapped[str | None] = mapped_column(String(80))
-    purchase_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    purchase_cost: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
-    condition: Mapped[str] = mapped_column(String(30), default="GOOD", nullable=False)
     status: Mapped[str] = mapped_column(String(30), default="AVAILABLE", nullable=False, index=True)
     hour_meter: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=Decimal("0.00"), nullable=False)
     next_service_hour: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=Decimal("250.00"), nullable=False)
@@ -118,55 +110,10 @@ class Operator(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), unique=True, nullable=False)
-    assigned_equipment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("equipment.id"))
     availability_status: Mapped[str] = mapped_column(String(30), default="AVAILABLE", nullable=False)
     hourly_wage: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=Decimal("150.00"), nullable=False)
 
     user: Mapped["User"] = relationship(back_populates="operator_profile")
-
-
-class OperatorSkill(Base):
-    __tablename__ = "operator_skills"
-    __table_args__ = (
-        UniqueConstraint("operator_id", "equipment_type_id", name="uq_operator_skills_op_eq_type"),
-    )
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    operator_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("operators.id"), nullable=False, index=True)
-    equipment_type_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("equipment_types.id"), nullable=False)
-    verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-
-
-class OperatorPayment(Base):
-    __tablename__ = "operator_payments"
-    __table_args__ = (
-        CheckConstraint("amount > 0", name="ck_operator_payments_positive"),
-        CheckConstraint("payment_method IN ('CASH', 'UPI', 'BANK')", name="ck_operator_payments_method"),
-    )
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    operator_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("operators.id"), nullable=False, index=True)
-    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
-    payment_method: Mapped[str] = mapped_column(String(20), default="UPI", nullable=False)
-    reference_number: Mapped[str | None] = mapped_column(String(120))
-    idempotency_key: Mapped[str | None] = mapped_column(String(120), unique=True)
-    paid_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
-    payment_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-
-
-class OperatorPaymentAllocation(Base):
-    __tablename__ = "operator_payment_allocations"
-    __table_args__ = (
-        CheckConstraint("amount > 0", name="ck_op_pay_alloc_positive"),
-        UniqueConstraint("payment_id", "work_log_id", name="uq_op_pay_alloc_pair"),
-    )
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    payment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("operator_payments.id"), nullable=False, index=True)
-    work_log_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("operator_work_logs.id"), nullable=False, index=True)
-    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class Enquiry(Base):
@@ -214,9 +161,6 @@ class Booking(Base):
     billing_basis: Mapped[str] = mapped_column(String(20), nullable=False)
     group_discount_percent: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("0.00"), nullable=False)
     group_booking_code: Mapped[str | None] = mapped_column(String(40), index=True)
-    advance_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"), nullable=False)
-    advance_method: Mapped[str | None] = mapped_column(String(20))
-    advance_status: Mapped[str] = mapped_column(String(30), default="NONE", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     farmer: Mapped["Farmer"] = relationship()
@@ -240,7 +184,6 @@ class Job(Base):
     start_meter: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
     end_meter: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
     measured_area_acres: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
-    waiting_minutes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     farmer_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     farmer_confirmation_note: Mapped[str | None] = mapped_column(String(255))
     disputed_area_acres: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
@@ -328,25 +271,6 @@ class Payment(Base):
     received_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
 
     invoice: Mapped["Invoice"] = relationship(back_populates="payments")
-
-
-class Refund(Base):
-    __tablename__ = "refunds"
-    __table_args__ = (
-        CheckConstraint("amount > 0", name="ck_refunds_amount_positive"),
-        CheckConstraint("method IN ('CASH', 'UPI', 'BANK')", name="ck_refunds_method"),
-    )
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    source_type: Mapped[str] = mapped_column(String(30), nullable=False)  # BOOKING_ADVANCE | TOOL_DEPOSIT
-    source_id: Mapped[str] = mapped_column(String(60), nullable=False, index=True)
-    farmer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("farmers.id"), nullable=False, index=True)
-    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
-    method: Mapped[str] = mapped_column(String(20), default="UPI", nullable=False)
-    reference: Mapped[str | None] = mapped_column(String(120))
-    status: Mapped[str] = mapped_column(String(20), default="PENDING", nullable=False)  # PENDING | COMPLETED
-    processed_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class ToolLoan(Base):
@@ -441,12 +365,6 @@ class PartMovement(Base):
 
 class OperatorWorkLog(Base):
     __tablename__ = "operator_work_logs"
-    __table_args__ = (
-        UniqueConstraint("operator_id", "job_id", name="uq_operator_work_logs_op_job"),
-        CheckConstraint("hours >= 0", name="ck_op_work_logs_hours_nonneg"),
-        CheckConstraint("pay_rate >= 0", name="ck_op_work_logs_rate_nonneg"),
-        CheckConstraint("amount >= 0", name="ck_op_work_logs_amount_nonneg"),
-    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     operator_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("operators.id"), nullable=False)
@@ -454,9 +372,6 @@ class OperatorWorkLog(Base):
     hours: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     pay_rate: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
-    paid: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class SubsidyClaim(Base):
@@ -479,33 +394,6 @@ class Notification(Base):
     message_hi: Mapped[str] = mapped_column(Text, nullable=False)
     message_en: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(String(30), default="QUEUED", nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-
-
-class Complaint(Base):
-    __tablename__ = "complaints"
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    farmer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("farmers.id"), nullable=False, index=True)
-    booking_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("bookings.id"))
-    category: Mapped[str] = mapped_column(String(40), default="OTHER", nullable=False)
-    description: Mapped[str] = mapped_column(Text, nullable=False)
-    status: Mapped[str] = mapped_column(String(30), default="SUBMITTED", nullable=False)
-    staff_response: Mapped[str | None] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-
-
-class JobFeedback(Base):
-    __tablename__ = "job_feedback"
-    __table_args__ = (
-        CheckConstraint("rating >= 1 AND rating <= 5", name="ck_job_feedback_rating"),
-    )
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    booking_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("bookings.id"), unique=True, nullable=False)
-    farmer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("farmers.id"), nullable=False, index=True)
-    rating: Mapped[int] = mapped_column(Integer, nullable=False)
-    comment: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

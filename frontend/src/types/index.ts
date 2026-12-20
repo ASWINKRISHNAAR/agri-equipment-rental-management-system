@@ -1,9 +1,8 @@
 export interface AuthUser {
   user_id: string;
   user_name: string;
-  role: 'owner' | 'manager' | 'operator' | 'finance' | 'farmer';
+  role: 'owner' | 'manager' | 'operator' | 'finance';
   access_token: string;
-  must_change_password?: boolean;
 }
 
 export interface Village {
@@ -44,11 +43,6 @@ export interface Equipment {
   id: string;
   asset_code: string;
   name: string;
-  brand?: string | null;
-  model_name?: string | null;
-  purchase_date?: string | null;
-  purchase_cost?: string | null;
-  condition?: string;
   status: string;
   hour_meter: string;
   next_service_hour: string;
@@ -65,12 +59,6 @@ export interface Operator {
   name: string;
   phone: string;
   availability_status: string;
-  hourly_wage?: string;
-  assigned_equipment_id?: string | null;
-  assigned_equipment_label?: string | null;
-  total_hours?: string;
-  salary_paid?: string;
-  salary_pending?: string;
 }
 
 export interface Enquiry {
@@ -103,9 +91,6 @@ export interface Booking {
   billing_basis: string;
   group_booking_code?: string;
   priority_reason?: string;
-  advance_amount?: string;
-  advance_method?: string | null;
-  advance_status?: string;
 }
 
 export interface Job {
@@ -116,7 +101,6 @@ export interface Job {
   start_meter?: string;
   end_meter?: string;
   measured_area_acres?: string;
-  waiting_minutes?: number;
   farmer_confirmed_at?: string;
   disputed_area_acres?: string;
   dispute_reason?: string;

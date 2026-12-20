@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.common.errors import not_found_error
 from app.core.permissions import get_current_user, require_roles
 from app.db.session import get_db
-from app.models.domain import AuditLog, Booking, Enquiry, Refund, User
+from app.models.domain import AuditLog, Booking, Enquiry, User
 from app.schemas.schemas import (
     BookingAssign,
     BookingCreate,
@@ -152,8 +152,6 @@ def create_booking_endpoint(
         priority_reason=payload.priority_reason,
         enquiry_id=payload.enquiry_id,
         actor_id=current_user.id,
-        advance_amount=payload.advance_amount,
-        advance_method=payload.advance_method,
     )
 
 
@@ -241,27 +239,12 @@ def cancel_booking(
     if not booking:
         raise not_found_error("Booking", str(booking_id))
     booking.status = "CANCELLED"
-    refund_created = False
-    if booking.advance_amount and booking.advance_amount > 0 and booking.advance_status == "COLLECTED":
-        booking.advance_status = "REFUND_DUE"
-        db.add(
-            Refund(
-                source_type="BOOKING_ADVANCE",
-                source_id=str(booking.id),
-                farmer_id=booking.farmer_id,
-                amount=booking.advance_amount,
-                method=booking.advance_method if booking.advance_method in ("CASH", "UPI") else "UPI",
-                status="PENDING",
-            )
-        )
-        refund_created = True
     db.add(
         AuditLog(
             actor_id=current_user.id,
             entity="booking",
             entity_id=str(booking.id),
             action="CANCEL",
-            after_state={"refund_due": refund_created, "advance_amount": str(booking.advance_amount)},
         )
     )
     db.commit()

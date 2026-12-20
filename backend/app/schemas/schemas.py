@@ -11,7 +11,6 @@ class TokenResponse(BaseModel):
     role: str
     user_name: str
     user_id: uuid.UUID
-    must_change_password: bool = False
 
 
 class LoginRequest(BaseModel):
@@ -29,12 +28,6 @@ class UserOut(BaseModel):
     phone: str
     role: str
     active: bool
-    must_change_password: bool = False
-
-
-class ChangePasswordRequest(BaseModel):
-    current_password: str
-    new_password: str = Field(..., min_length=8, max_length=100)
 
 
 class VillageOut(BaseModel):
@@ -142,8 +135,6 @@ class BookingCreate(BaseModel):
     travel_buffer_minutes: int = Field(default=30, ge=0, le=180)
     group_discount_percent: Decimal = Field(default=Decimal("0.00"), ge=0, le=50)
     priority_reason: str | None = None
-    advance_amount: Decimal = Field(default=Decimal("0.00"), ge=0)
-    advance_method: str | None = Field(default=None, pattern="^(CASH|UPI|CREDIT)$")
 
     @model_validator(mode="after")
     def validate_window(self) -> "BookingCreate":
@@ -187,9 +178,6 @@ class BookingOut(BaseModel):
     billing_basis: str
     group_discount_percent: Decimal
     group_booking_code: str | None = None
-    advance_amount: Decimal = Decimal("0.00")
-    advance_method: str | None = None
-    advance_status: str = "NONE"
 
     model_config = {"from_attributes": True}
 
@@ -219,8 +207,6 @@ class JobStartRequest(BaseModel):
 class JobCompleteRequest(BaseModel):
     end_meter: Decimal = Field(..., ge=0)
     measured_area_acres: Decimal = Field(..., gt=0)
-    waiting_minutes: int = Field(default=0, ge=0)
-    operator_payable_hours: Decimal | None = Field(default=None, ge=0)
     diesel_litres: Decimal | None = Field(default=None, ge=0)
     diesel_cost: Decimal | None = Field(default=None, ge=0)
     notes: str | None = None
@@ -238,7 +224,6 @@ class JobOut(BaseModel):
     start_meter: Decimal | None
     end_meter: Decimal | None
     measured_area_acres: Decimal | None
-    waiting_minutes: int = 0
     farmer_confirmed_at: datetime | None
     farmer_confirmation_note: str | None
     disputed_area_acres: Decimal | None = None

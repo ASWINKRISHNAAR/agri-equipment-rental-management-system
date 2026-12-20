@@ -10,7 +10,6 @@ export function StatusBadge({ status }: { status: string }) {
     IN_PROGRESS: 'bg-blue-100 text-blue-800',
     CONFIRMED: 'bg-indigo-100 text-indigo-800',
     PARTIALLY_PAID: 'bg-amber-100 text-amber-800',
-    PARTIAL: 'bg-amber-100 text-amber-800',
     RESCHEDULED: 'bg-amber-100 text-amber-800',
     ENQUIRY: 'bg-amber-100 text-amber-800',
     OPEN: 'bg-amber-100 text-amber-800',

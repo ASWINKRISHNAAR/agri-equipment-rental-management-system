@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.common.errors import bad_request_error, conflict_error, not_found_error
+from app.common.errors import bad_request_error, not_found_error
 from app.core.config import get_settings
 from app.core.permissions import get_current_user, require_roles
 from app.db.session import get_db
@@ -16,7 +16,6 @@ from app.models.domain import (
     FuelLog,
     Job,
     JobEvidence,
-    Operator,
     OperatorWorkLog,
     User,
 )
@@ -39,7 +38,7 @@ def _verify_operator_assignment(current_user: User, booking: Booking) -> None:
     role_name = current_user.role.name if current_user.role else ""
     if role_name == "operator":
         op_profile = current_user.operator_profile
-        if not op_profile or booking.operator_id is None or booking.operator_id != op_profile.id:
+        if not op_profile or (booking.operator_id and booking.operator_id != op_profile.id):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail={"error": {"code": "FORBIDDEN", "message": "You are not assigned to this booking."}},
@@ -47,18 +46,7 @@ def _verify_operator_assignment(current_user: User, booking: Booking) -> None:
 
 
 @router.get("", response_model=list[JobOut])
-def list_jobs(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    role_name = current_user.role.name if current_user.role else ""
-    if role_name == "operator":
-        op_profile = current_user.operator_profile
-        if not op_profile:
-            return []
-        stmt = (
-            select(Job)
-            .join(Booking, Booking.id == Job.booking_id)
-            .where(Booking.operator_id == op_profile.id)
-        )
-        return db.scalars(stmt).all()
+def list_jobs(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     return db.scalars(select(Job)).all()
 
 
@@ -75,10 +63,6 @@ def start_job(
     _verify_operator_assignment(current_user, booking)
 
     job = db.scalars(select(Job).where(Job.booking_id == booking_id)).first()
-    if job and job.actual_start is not None:
-        raise conflict_error("JOB_ALREADY_STARTED", "This job has already been started.")
-    if booking.status not in ("CONFIRMED", "ASSIGNED", "RESCHEDULED"):
-        raise conflict_error("INVALID_BOOKING_STATUS", f"Cannot start job when booking status is {booking.status}.")
     if not job:
         job = Job(booking_id=booking_id)
         db.add(job)
@@ -116,15 +100,12 @@ def complete_job(
     job = db.scalars(select(Job).where(Job.booking_id == booking_id)).first()
     if not job or job.start_meter is None:
         raise bad_request_error("JOB_NOT_STARTED", "Job must be started before completion.")
-    if job.actual_end is not None or booking.status != "IN_PROGRESS":
-        raise conflict_error("JOB_ALREADY_COMPLETED", f"Job cannot be completed from booking status {booking.status}.")
     if payload.end_meter < job.start_meter:
         raise bad_request_error("INVALID_METER", "End meter reading cannot be lower than start meter.")
 
     job.actual_end = datetime.now(timezone.utc)
     job.end_meter = payload.end_meter
     job.measured_area_acres = payload.measured_area_acres
-    job.waiting_minutes = payload.waiting_minutes
     if payload.notes:
         job.notes = payload.notes
     booking.status = "COMPLETED"
@@ -144,27 +125,17 @@ def complete_job(
             )
 
     if booking.operator_id:
-        meter_hours = payload.end_meter - job.start_meter
-        payable_hours = payload.operator_payable_hours if payload.operator_payable_hours is not None else meter_hours
-        if payable_hours > 0:
-            existing_log = db.scalars(
-                select(OperatorWorkLog).where(
-                    OperatorWorkLog.operator_id == booking.operator_id,
-                    OperatorWorkLog.job_id == job.id,
+        hours = payload.end_meter - job.start_meter
+        if hours > 0:
+            db.add(
+                OperatorWorkLog(
+                    operator_id=booking.operator_id,
+                    job_id=job.id,
+                    hours=hours,
+                    pay_rate=150,
+                    amount=hours * 150,
                 )
-            ).first()
-            if not existing_log:
-                op = db.get(Operator, booking.operator_id)
-                wage_rate = op.hourly_wage if op else 150
-                db.add(
-                    OperatorWorkLog(
-                        operator_id=booking.operator_id,
-                        job_id=job.id,
-                        hours=payable_hours,
-                        pay_rate=wage_rate,
-                        amount=payable_hours * wage_rate,
-                    )
-                )
+            )
 
     db.add(
         AuditLog(
@@ -190,10 +161,6 @@ async def upload_job_evidence(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("owner", "manager", "operator")),
 ):
-    booking = db.get(Booking, booking_id)
-    if not booking:
-        raise not_found_error("Booking", str(booking_id))
-    _verify_operator_assignment(current_user, booking)
     job = db.scalars(select(Job).where(Job.booking_id == booking_id)).first()
     if not job:
         raise not_found_error("Job for booking", str(booking_id))
@@ -241,7 +208,7 @@ def confirm_job(
     booking_id: uuid.UUID,
     payload: JobConfirmRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles("owner", "manager")),
+    current_user: User = Depends(require_roles("owner", "manager", "operator")),
 ):
     job = db.scalars(select(Job).where(Job.booking_id == booking_id)).first()
     if not job:
@@ -269,10 +236,6 @@ def dispute_job(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("owner", "manager", "operator")),
 ):
-    booking = db.get(Booking, booking_id)
-    if not booking:
-        raise not_found_error("Booking", str(booking_id))
-    _verify_operator_assignment(current_user, booking)
     job = db.scalars(select(Job).where(Job.booking_id == booking_id)).first()
     if not job:
         raise not_found_error("Job for booking", str(booking_id))

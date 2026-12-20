@@ -18,7 +18,8 @@ docker compose exec backend python -m app.seed
 - **PostgreSQL (host port)**: `localhost:55432` (internal `db:5432`)
 
 ## Demo Accounts (password: `dharti123`)
-- **Owner/Manager**: `9826000001`
+- **Owner**: `9826000005`
+- **Manager**: `9826000001`
 - **Operator**: `9826000002` (second operator: `9826000004`)
 - **Finance**: `9826000003`
 

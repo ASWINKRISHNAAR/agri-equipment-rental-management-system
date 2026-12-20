@@ -3,18 +3,6 @@ import { apiFetch } from '../services/api';
 import { StatusBadge } from '../components/StatusBadge';
 import type { Equipment, Farmer, ToolLoan } from '../types';
 
-interface RefundItem {
-  id: string;
-  source_type: string;
-  source_id: string;
-  farmer_name: string;
-  amount: string;
-  method: string;
-  reference: string | null;
-  status: string;
-  created_at: string;
-}
-
 interface Props {
   token: string;
   equipment: Equipment[];
@@ -25,7 +13,6 @@ interface Props {
 
 export function ToolRentalsPage({ token, equipment, farmers, onRefresh, notify }: Props) {
   const [loans, setLoans] = useState<ToolLoan[]>([]);
-  const [refunds, setRefunds] = useState<RefundItem[]>([]);
   const tools = equipment.filter((e) => e.is_small_tool);
   const [toolId, setToolId] = useState(tools[0]?.id || equipment[0]?.id || '');
   const [farmerId, setFarmerId] = useState(farmers[0]?.id || '');
@@ -35,31 +22,10 @@ export function ToolRentalsPage({ token, equipment, farmers, onRefresh, notify }
 
   async function loadLoans() {
     try {
-      const [loanData, refData] = await Promise.all([
-        apiFetch<ToolLoan[]>('/tool-loans', {}, token),
-        apiFetch<RefundItem[]>('/refunds', {}, token).catch(() => []),
-      ]);
-      setLoans(loanData);
-      setRefunds(refData);
+      const data = await apiFetch<ToolLoan[]>('/tool-loans', {}, token);
+      setLoans(data);
     } catch {
       // ignore
-    }
-  }
-
-  async function handleCompleteRefund(refundId: string) {
-    const method = (window.prompt('Refund method (UPI, CASH, or BANK):', 'UPI') || 'UPI').toUpperCase();
-    const reference = window.prompt('Refund transaction reference (UTR / Receipt #):', `${method}-REF-${Date.now()}`) || '';
-    try {
-      await apiFetch(
-        `/refunds/${refundId}/complete`,
-        { method: 'POST', body: JSON.stringify({ method, reference }) },
-        token
-      );
-      notify('success', `Refund marked COMPLETED via ${method}.`);
-      loadLoans();
-      onRefresh();
-    } catch (err: any) {
-      notify('error', err.message);
     }
   }
 
@@ -153,58 +119,32 @@ export function ToolRentalsPage({ token, equipment, farmers, onRefresh, notify }
         </button>
       </form>
 
-      <div className="lg:col-span-2 space-y-6">
-        <div className="bg-white p-5 rounded-xl border shadow-sm space-y-3">
-          <h2 className="font-semibold text-slate-800">Tool Custody &amp; Deposit Settlements ({loans.length})</h2>
-          {loans.length === 0 && <p className="text-sm text-slate-500">No tool rentals issued yet.</p>}
-          {loans.map((l) => (
-            <div key={l.id} className="p-3 border rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-medium">{eqLabel(l.equipment_id)}</span>
-                  <StatusBadge status={l.status} />
-                </div>
-                <p className="text-xs text-slate-500">
-                  Farmer: {farmerName(l.farmer_id)} • Deposit: ₹{l.deposit_amount} • Rate: ₹{l.daily_rate}/day • Due: {new Date(l.due_at).toLocaleDateString()}
-                </p>
-                {l.settlement && (
-                  <p className="text-xs text-emerald-700 mt-1">
-                    Settled — Rent: ₹{l.settlement.rental_charge} | Late Fee: ₹{l.settlement.late_fee} | Damage: ₹{l.settlement.damage_deduction} | <strong>Refund: ₹{l.settlement.refund_amount}</strong>
-                  </p>
-                )}
+      <div className="lg:col-span-2 bg-white p-5 rounded-xl border shadow-sm space-y-3">
+        <h2 className="font-semibold text-slate-800">Tool Custody & Deposit Settlements ({loans.length})</h2>
+        {loans.length === 0 && <p className="text-sm text-slate-500">No tool rentals issued yet.</p>}
+        {loans.map((l) => (
+          <div key={l.id} className="p-3 border rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-medium">{eqLabel(l.equipment_id)}</span>
+                <StatusBadge status={l.status} />
               </div>
-              {l.status === 'ISSUED' && (
-                <button onClick={() => handleReturn(l.id)} className="px-3 py-1.5 bg-amber-600 text-white rounded-lg text-xs">
-                  Return &amp; Settle
-                </button>
+              <p className="text-xs text-slate-500">
+                Farmer: {farmerName(l.farmer_id)} • Deposit: ₹{l.deposit_amount} • Rate: ₹{l.daily_rate}/day • Due: {new Date(l.due_at).toLocaleDateString()}
+              </p>
+              {l.settlement && (
+                <p className="text-xs text-emerald-700 mt-1">
+                  Settled — Rent: ₹{l.settlement.rental_charge} | Late Fee: ₹{l.settlement.late_fee} | Damage: ₹{l.settlement.damage_deduction} | <strong>Refund: ₹{l.settlement.refund_amount}</strong>
+                </p>
               )}
             </div>
-          ))}
-        </div>
-
-        <div className="bg-white p-5 rounded-xl border shadow-sm space-y-3">
-          <h2 className="font-semibold text-slate-800">Unified Refund Ledger — Advances &amp; Deposits ({refunds.length})</h2>
-          {refunds.length === 0 && <p className="text-sm text-slate-500">No pending or completed refunds yet.</p>}
-          {refunds.map((r) => (
-            <div key={r.id} className="p-3 border rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-medium">{r.farmer_name} — ₹{r.amount}</span>
-                  <StatusBadge status={r.status} />
-                  <span className="text-xs bg-slate-100 text-slate-700 px-2 py-0.5 rounded">{r.source_type}</span>
-                </div>
-                <p className="text-xs text-slate-500">
-                  Method: {r.method} {r.reference ? `• Ref: ${r.reference}` : ''} • {new Date(r.created_at).toLocaleDateString()}
-                </p>
-              </div>
-              {r.status === 'PENDING' && (
-                <button onClick={() => handleCompleteRefund(r.id)} className="px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-xs">
-                  Mark Refund Paid
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
+            {l.status === 'ISSUED' && (
+              <button onClick={() => handleReturn(l.id)} className="px-3 py-1.5 bg-amber-600 text-white rounded-lg text-xs">
+                Return & Settle
+              </button>
+            )}
+          </div>
+        ))}
       </div>
     </div>
   );
